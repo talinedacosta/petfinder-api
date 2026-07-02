@@ -1,0 +1,77 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CLIENT
+  BUSINESS
+}
+
+model User {
+  id        String     @id @default(uuid())
+  email     String     @unique
+  password  String
+  role      Role       @default(CLIENT)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  
+  // Relações
+  businesses Business[] // Um usuário pode gerenciar múltiplos estabelecimentos (1:N)
+}
+
+model Business {
+  id           String    @id @default(uuid())
+  userId       String    // Chave estrangeira (removido o @unique para permitir 1:N)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  phone        String
+  address      String
+  logoUrl      String?   // Foto/avatar/logo principal da empresa
+  images       String[]  // Galeria de fotos do estabelecimento (Postgres text[])
+  openingHours String?   // Horário de funcionamento, ex: "Seg-Sex: 8h às 18h"
+  latitude     Float?    // Coordenada geográfica de latitude
+  longitude    Float?    // Coordenada geográfica de longitude
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relações
+  services     Service[] // Um estabelecimento pode ter muitos serviços cadastrados
+  coupons      Coupon[]  // Cupons criados por esta empresa
+}
+
+model Service {
+  id          String    @id @default(uuid())
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  price       Float?    // Preço opcional
+  duration    Int?      // Duração opcional em minutos
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Coupon {
+  id          String    @id @default(uuid())
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  code        String
+  description String
+  discount    String
+  isActive    Boolean   @default(true)
+  expiresAt   DateTime?
+  limitUses   Int?
+  usedCount   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([businessId, code])
+}

@@ -1,0 +1,302 @@
+import { Request, Response } from 'express';
+import { BusinessService } from '../services/businessService';
+import { AuthenticatedRequest } from '../middlewares/auth';
+
+export class BusinessController {
+  static async list(req: Request, res: Response): Promise<void> {
+    try {
+      const lat = req.query.lat ? parseFloat(req.query.lat as string) : undefined;
+      const lng = req.query.lng ? parseFloat(req.query.lng as string) : undefined;
+
+      const businesses = await BusinessService.listBusinesses(lat, lng);
+      res.json({
+        status: 'success',
+        data: { businesses }
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: 'error',
+        message: 'Erro interno ao listar estabelecimentos.',
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+
+  static async getById(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      const lat = req.query.lat ? parseFloat(req.query.lat as string) : undefined;
+      const lng = req.query.lng ? parseFloat(req.query.lng as string) : undefined;
+
+      const business = await BusinessService.getBusinessById(id, lat, lng);
+      
+      res.json({
+        status: 'success',
+        data: { business }
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'BUSINESS_NOT_FOUND') {
+        res.status(404).json({
+          status: 'error',
+          message: 'Estabelecimento não encontrado.'
+        });
+        return;
+      }
+      res.status(500).json({
+        status: 'error',
+        message: 'Erro interno ao obter detalhes do estabelecimento.',
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+
+  static async create(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        res.status(401).json({ status: 'error', message: 'Não autenticado.' });
+        return;
+      }
+
+      const business = await BusinessService.createBusiness(userId, req.body);
+      res.status(201).json({
+        status: 'success',
+        message: 'Estabelecimento cadastrado com sucesso!',
+        data: { business }
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: 'error',
+        message: 'Erro interno ao cadastrar estabelecimento.',
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+
+  static async updateProfile(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const userId = req.user?.id!;
+      const businessId = req.params.id as string;
+
+      const business = await BusinessService.updateProfile(userId, businessId, req.body);
+      res.json({
+        status: 'success',
+        message: 'Perfil do estabelecimento atualizado com sucesso!',
+        data: { business }
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === 'BUSINESS_NOT_FOUND') {
+          res.status(404).json({ status: 'error', message: 'Estabelecimento não encontrado.' });
+          return;
+        }
+        if (error.message === 'FORBIDDEN_OWNERSHIP') {
+          res.status(403).json({ status: 'error', message: 'Acesso negado. Este estabelecimento pertence a outro usuário.' });
+          return;
+        }
+      }
+      res.status(500).json({
+        status: 'error',
+        message: 'Erro interno ao atualizar perfil do estabelecimento.',
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+
+  static async createService(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const userId = req.user?.id!;
+      const businessId = req.params.businessId as string;
+      const service = await BusinessService.createService(userId, businessId, req.body);
+
+      res.status(201).json({
+        status: 'success',
+        message: 'Serviço cadastrado com sucesso!',
+        data: { service }
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === 'BUSINESS_NOT_FOUND') {
+          res.status(404).json({ status: 'error', message: 'Estabelecimento não encontrado.' });
+          return;
+        }
+        if (error.message === 'FORBIDDEN_OWNERSHIP') {
+          res.status(403).json({ status: 'error', message: 'Acesso negado. Este estabelecimento pertence a outro usuário.' });
+          return;
+        }
+      }
+      res.status(500).json({
+        status: 'error',
+        message: 'Erro interno ao cadastrar serviço.',
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+
+  static async updateService(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const userId = req.user?.id!;
+      const businessId = req.params.businessId as string;
+      const serviceId = req.params.id as string;
+
+      const service = await BusinessService.updateService(userId, businessId, serviceId, req.body);
+
+      res.json({
+        status: 'success',
+        message: 'Serviço atualizado com sucesso!',
+        data: { service }
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === 'BUSINESS_NOT_FOUND' || error.message === 'SERVICE_NOT_FOUND') {
+          res.status(404).json({ status: 'error', message: 'Estabelecimento ou serviço não encontrado.' });
+          return;
+        }
+        if (error.message === 'FORBIDDEN_OWNERSHIP') {
+          res.status(403).json({ status: 'error', message: 'Acesso negado. O recurso especificado pertence a outro usuário.' });
+          return;
+        }
+      }
+      res.status(500).json({
+        status: 'error',
+        message: 'Erro interno ao atualizar serviço.',
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+
+  static async deleteService(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const userId = req.user?.id!;
+      const businessId = req.params.businessId as string;
+      const serviceId = req.params.id as string;
+
+      await BusinessService.deleteService(userId, businessId, serviceId);
+
+      res.json({
+        status: 'success',
+        message: 'Serviço removido com sucesso!'
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === 'BUSINESS_NOT_FOUND' || error.message === 'SERVICE_NOT_FOUND') {
+          res.status(404).json({ status: 'error', message: 'Estabelecimento ou serviço não encontrado.' });
+          return;
+        }
+        if (error.message === 'FORBIDDEN_OWNERSHIP') {
+          res.status(403).json({ status: 'error', message: 'Acesso negado. O recurso especificado pertence a outro usuário.' });
+          return;
+        }
+      }
+      res.status(500).json({
+        status: 'error',
+        message: 'Erro interno ao remover serviço.',
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+
+  static async createCoupon(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const userId = req.user?.id!;
+      const businessId = req.params.businessId as string;
+      const coupon = await BusinessService.createCoupon(userId, businessId, req.body);
+
+      res.status(201).json({
+        status: 'success',
+        message: 'Cupom de desconto criado com sucesso!',
+        data: { coupon }
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === 'BUSINESS_NOT_FOUND') {
+          res.status(404).json({ status: 'error', message: 'Estabelecimento não encontrado.' });
+          return;
+        }
+        if (error.message === 'FORBIDDEN_OWNERSHIP') {
+          res.status(403).json({ status: 'error', message: 'Acesso negado. Este estabelecimento pertence a outro usuário.' });
+          return;
+        }
+        if (error.message === 'COUPON_CODE_ALREADY_EXISTS') {
+          res.status(400).json({
+            status: 'error',
+            message: 'Você já possui um cupom cadastrado com este mesmo código neste estabelecimento.'
+          });
+          return;
+        }
+      }
+      res.status(500).json({
+        status: 'error',
+        message: 'Erro interno ao criar cupom.',
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+
+  static async updateCoupon(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const userId = req.user?.id!;
+      const businessId = req.params.businessId as string;
+      const couponId = req.params.id as string;
+
+      const coupon = await BusinessService.updateCoupon(userId, businessId, couponId, req.body);
+
+      res.json({
+        status: 'success',
+        message: 'Cupom atualizado com sucesso!',
+        data: { coupon }
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === 'BUSINESS_NOT_FOUND' || error.message === 'COUPON_NOT_FOUND') {
+          res.status(404).json({ status: 'error', message: 'Estabelecimento ou cupom não encontrado.' });
+          return;
+        }
+        if (error.message === 'FORBIDDEN_OWNERSHIP') {
+          res.status(403).json({ status: 'error', message: 'Acesso negado. O recurso especificado pertence a outro usuário.' });
+          return;
+        }
+        if (error.message === 'COUPON_CODE_ALREADY_EXISTS') {
+          res.status(400).json({ status: 'error', message: 'Você já possui um cupom cadastrado com este novo código neste estabelecimento.' });
+          return;
+        }
+      }
+      res.status(500).json({
+        status: 'error',
+        message: 'Erro interno ao atualizar cupom.',
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+
+  static async deleteCoupon(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const userId = req.user?.id!;
+      const businessId = req.params.businessId as string;
+      const couponId = req.params.id as string;
+
+      await BusinessService.deleteCoupon(userId, businessId, couponId);
+
+      res.json({
+        status: 'success',
+        message: 'Cupom removido com sucesso!'
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === 'BUSINESS_NOT_FOUND' || error.message === 'COUPON_NOT_FOUND') {
+          res.status(404).json({ status: 'error', message: 'Estabelecimento ou cupom não encontrado.' });
+          return;
+        }
+        if (error.message === 'FORBIDDEN_OWNERSHIP') {
+          res.status(403).json({ status: 'error', message: 'Acesso negado. O recurso especificado pertence a outro usuário.' });
+          return;
+        }
+      }
+      res.status(500).json({
+        status: 'error',
+        message: 'Erro interno ao remover cupom.',
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+}
