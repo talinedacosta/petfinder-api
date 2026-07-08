@@ -8,6 +8,7 @@ import {
   createServiceSchema,
   createCouponSchema
 } from '../validators/businessValidator';
+import { validateCouponCodeSchema } from '../validators/couponValidator';
 
 const router = Router();
 
@@ -70,6 +71,14 @@ router.delete(
   authMiddleware,
   requireRole('BUSINESS'),
   BusinessController.deleteCoupon
+);
+
+router.post(
+  '/:businessId/coupons/validate',
+  authMiddleware,
+  requireRole('BUSINESS'),
+  validate(validateCouponCodeSchema),
+  BusinessController.validateCoupon
 );
 
 export default router;

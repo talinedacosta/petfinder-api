@@ -1,0 +1,12 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const couponController_1 = require("../controllers/couponController");
+const auth_1 = require("../middlewares/auth");
+const validateMiddleware_1 = require("../validators/validateMiddleware");
+const couponValidator_1 = require("../validators/couponValidator");
+const router = (0, express_1.Router)();
+router.post('/:couponId/save', auth_1.authMiddleware, (0, validateMiddleware_1.validateParams)(couponValidator_1.couponIdParamSchema), couponController_1.CouponController.save);
+router.get('/my-wallet', auth_1.authMiddleware, couponController_1.CouponController.getWallet);
+router.post('/my-wallet/:id/activate', auth_1.authMiddleware, (0, validateMiddleware_1.validateParams)(couponValidator_1.walletIdParamSchema), couponController_1.CouponController.activate);
+exports.default = router;

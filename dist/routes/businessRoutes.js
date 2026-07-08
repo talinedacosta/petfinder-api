@@ -5,6 +5,7 @@ const businessController_1 = require("../controllers/businessController");
 const validateMiddleware_1 = require("../validators/validateMiddleware");
 const auth_1 = require("../middlewares/auth");
 const businessValidator_1 = require("../validators/businessValidator");
+const couponValidator_1 = require("../validators/couponValidator");
 const router = (0, express_1.Router)();
 router.get('/', businessController_1.BusinessController.list);
 router.get('/:id', businessController_1.BusinessController.getById);
@@ -16,4 +17,5 @@ router.delete('/:businessId/services/:id', auth_1.authMiddleware, (0, auth_1.req
 router.post('/:businessId/coupons', auth_1.authMiddleware, (0, auth_1.requireRole)('BUSINESS'), (0, validateMiddleware_1.validate)(businessValidator_1.createCouponSchema), businessController_1.BusinessController.createCoupon);
 router.put('/:businessId/coupons/:id', auth_1.authMiddleware, (0, auth_1.requireRole)('BUSINESS'), (0, validateMiddleware_1.validate)(businessValidator_1.createCouponSchema.partial()), businessController_1.BusinessController.updateCoupon);
 router.delete('/:businessId/coupons/:id', auth_1.authMiddleware, (0, auth_1.requireRole)('BUSINESS'), businessController_1.BusinessController.deleteCoupon);
+router.post('/:businessId/coupons/validate', auth_1.authMiddleware, (0, auth_1.requireRole)('BUSINESS'), (0, validateMiddleware_1.validate)(couponValidator_1.validateCouponCodeSchema), businessController_1.BusinessController.validateCoupon);
 exports.default = router;

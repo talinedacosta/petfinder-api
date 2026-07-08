@@ -1,5 +1,5 @@
 import { prisma } from '../lib/prisma';
-import { Business, Service, Coupon } from '@prisma/client';
+import { Business, Service, Coupon, UserCoupon, CouponStatus } from '@prisma/client';
 
 /* 
  * Calcula a distância Haversine em Km entre duas coordenadas geográficas.
@@ -76,9 +76,6 @@ export class BusinessService {
     return { ...business, distanceKm } as BusinessWithDistance;
   }
 
-  /*
-   * Validação anti-IDOR: garante que a empresa autenticada é de fato proprietária do estabelecimento que tenta manipular.
-   */
   static async verifyBusinessOwnership(userId: string, businessId: string): Promise<Business> {
     const business = await prisma.business.findUnique({
       where: { id: businessId }
@@ -256,4 +253,60 @@ export class BusinessService {
       where: { id: couponId }
     });
   }
+
+  static async validateAndRedeemCoupon(
+    userId: string,
+    businessId: string,
+    validationCode: string
+  ): Promise<UserCoupon & { coupon: Coupon }> {
+    const business = await this.verifyBusinessOwnership(userId, businessId);
+
+    const userCoupon = await prisma.userCoupon.findUnique({
+      where: { validationCode },
+      include: { coupon: true }
+    });
+
+    if (!userCoupon) {
+      throw new Error('INVALID_VALIDATION_CODE');
+    }
+
+    if (userCoupon.status === CouponStatus.USED) {
+      throw new Error('COUPON_ALREADY_USED');
+    }
+
+    if (userCoupon.validationExpiresAt && userCoupon.validationExpiresAt < new Date()) {
+      throw new Error('VALIDATION_CODE_EXPIRED');
+    }
+
+    if (userCoupon.coupon.businessId !== business.id) {
+      throw new Error('COUPON_BELONGS_TO_OTHER_BUSINESS');
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const updatedUserCoupon = await tx.userCoupon.update({
+        where: { id: userCoupon.id },
+        data: {
+          status: CouponStatus.USED,
+          usedAt: new Date(),
+          validationCode: null,
+          validationExpiresAt: null
+        },
+        include: {
+          coupon: true
+        }
+      });
+
+      await tx.coupon.update({
+        where: { id: userCoupon.couponId },
+        data: {
+          usedCount: {
+            increment: 1
+          }
+        }
+      });
+
+      return updatedUserCoupon;
+    });
+  }
 }
+

@@ -15,14 +15,13 @@ export const registerSchema = z.object({
   phone: z.string().optional(),
   address: z.string().optional()
 }).refine(data => {
-  // Se for BUSINESS, exige os campos obrigatórios da empresa
   if (data.role === 'BUSINESS') {
     return !!data.businessName && !!data.phone && !!data.address;
   }
   return true;
 }, {
   message: 'Nome do estabelecimento, telefone e endereço são obrigatórios para contas de empresas.',
-  path: ['businessName'] // Onde o erro será reportado
+  path: ['businessName']
 });
 
 export const loginSchema = z.object({

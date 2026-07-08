@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BusinessService = void 0;
 const prisma_1 = require("../lib/prisma");
+const client_1 = require("@prisma/client");
 /*
  * Calcula a distância Haversine em Km entre duas coordenadas geográficas.
  * Utilizado para ordenar estabelecimentos a partir da localização do usuário no frontend.
@@ -189,6 +190,54 @@ class BusinessService {
         }
         return prisma_1.prisma.coupon.delete({
             where: { id: couponId }
+        });
+    }
+    /*
+     * Valida o código de 6 dígitos e dá baixa do cupom no balcão (empresa)
+     */
+    static async validateAndRedeemCoupon(userId, businessId, validationCode) {
+        const business = await this.verifyBusinessOwnership(userId, businessId);
+        const userCoupon = await prisma_1.prisma.userCoupon.findUnique({
+            where: { validationCode },
+            include: { coupon: true }
+        });
+        if (!userCoupon) {
+            throw new Error('INVALID_VALIDATION_CODE');
+        }
+        if (userCoupon.status === client_1.CouponStatus.USED) {
+            throw new Error('COUPON_ALREADY_USED');
+        }
+        if (userCoupon.validationExpiresAt && userCoupon.validationExpiresAt < new Date()) {
+            throw new Error('VALIDATION_CODE_EXPIRED');
+        }
+        if (userCoupon.coupon.businessId !== business.id) {
+            throw new Error('COUPON_BELONGS_TO_OTHER_BUSINESS');
+        }
+        // Executa em transação para garantir atomicidade (baixa na carteira + incremento no cupom principal)
+        return prisma_1.prisma.$transaction(async (tx) => {
+            // 1. Marca o cupom como usado na carteira do cliente
+            const updatedUserCoupon = await tx.userCoupon.update({
+                where: { id: userCoupon.id },
+                data: {
+                    status: client_1.CouponStatus.USED,
+                    usedAt: new Date(),
+                    validationCode: null,
+                    validationExpiresAt: null
+                },
+                include: {
+                    coupon: true
+                }
+            });
+            // 2. Incrementa o total de usos do cupom da empresa
+            await tx.coupon.update({
+                where: { id: userCoupon.couponId },
+                data: {
+                    usedCount: {
+                        increment: 1
+                    }
+                }
+            });
+            return updatedUserCoupon;
         });
     }
 }

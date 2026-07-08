@@ -24,6 +24,7 @@ model User {
   
   // Relações
   businesses Business[] // Um usuário pode gerenciar múltiplos estabelecimentos (1:N)
+  coupons    UserCoupon[] // Cupons na carteira deste usuário
 }
 
 model Business {
@@ -73,5 +74,28 @@ model Coupon {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  // Relações
+  userCoupons UserCoupon[] // Histórico de resgate/uso deste cupom por clientes
+
   @@unique([businessId, code])
+}
+
+enum CouponStatus {
+  SAVED
+  USED
+}
+
+model UserCoupon {
+  id                  String       @id @default(uuid())
+  userId              String
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  couponId            String
+  coupon              Coupon       @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  status              CouponStatus @default(SAVED)
+  savedAt             DateTime     @default(now())
+  usedAt              DateTime?
+  validationCode      String?      @unique // O código de 6 dígitos precisa ser único para busca direta
+  validationExpiresAt DateTime?
+
+  @@unique([userId, couponId])
 }

@@ -285,5 +285,60 @@ class BusinessController {
             });
         }
     }
+    static async validateCoupon(req, res) {
+        try {
+            const userId = req.user?.id;
+            const businessId = req.params.businessId;
+            const { code } = req.body;
+            const redeemed = await businessService_1.BusinessService.validateAndRedeemCoupon(userId, businessId, code);
+            res.json({
+                status: 'success',
+                message: 'Cupom validado e resgatado com sucesso!',
+                data: {
+                    id: redeemed.id,
+                    status: redeemed.status,
+                    usedAt: redeemed.usedAt,
+                    coupon: {
+                        code: redeemed.coupon.code,
+                        description: redeemed.coupon.description,
+                        discount: redeemed.coupon.discount
+                    }
+                }
+            });
+        }
+        catch (error) {
+            if (error instanceof Error) {
+                if (error.message === 'BUSINESS_NOT_FOUND') {
+                    res.status(404).json({ status: 'error', message: 'Estabelecimento não encontrado.' });
+                    return;
+                }
+                if (error.message === 'FORBIDDEN_OWNERSHIP') {
+                    res.status(403).json({ status: 'error', message: 'Acesso negado. Este estabelecimento pertence a outro usuário.' });
+                    return;
+                }
+                if (error.message === 'INVALID_VALIDATION_CODE') {
+                    res.status(400).json({ status: 'error', message: 'Código de validação inválido.' });
+                    return;
+                }
+                if (error.message === 'COUPON_ALREADY_USED') {
+                    res.status(400).json({ status: 'error', message: 'Este cupom já foi utilizado pelo cliente.' });
+                    return;
+                }
+                if (error.message === 'VALIDATION_CODE_EXPIRED') {
+                    res.status(400).json({ status: 'error', message: 'O código de validação expirou. Solicite um novo código ao cliente.' });
+                    return;
+                }
+                if (error.message === 'COUPON_BELONGS_TO_OTHER_BUSINESS') {
+                    res.status(400).json({ status: 'error', message: 'Este cupom pertence a outro estabelecimento.' });
+                    return;
+                }
+            }
+            res.status(500).json({
+                status: 'error',
+                message: 'Erro interno ao validar cupom.',
+                error: error instanceof Error ? error.message : String(error)
+            });
+        }
+    }
 }
 exports.BusinessController = BusinessController;

@@ -3,8 +3,9 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
 import { prisma } from './lib/prisma';
-import authRoutes from './routes/auth';
+import authRoutes from './routes/authRoutes';
 import businessRoutes from './routes/businessRoutes';
+import couponRoutes from './routes/couponRoutes';
 
 dotenv.config();
 
@@ -18,12 +19,13 @@ app.use(cookieParser());
 // Roteamento
 app.use('/api/auth', authRoutes);
 app.use('/api/business', businessRoutes);
+app.use('/api/coupon', couponRoutes);
 
 // Rota de teste inicial para garantir o funcionamento
 app.get('/api/health', (req, res) => {
-  res.json({ 
-    status: 'ok', 
-    message: 'Backend do Petfinder está ativo e rodando!' 
+  res.json({
+    status: 'ok',
+    message: 'Backend do Petfinder está ativo e rodando!'
   });
 });
 
